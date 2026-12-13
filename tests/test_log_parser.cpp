@@ -1,8 +1,21 @@
 #include "gtest/gtest.h"
 #include "LogParser.h"
+#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <vector>
 #include <string>
+#include <unistd.h>
+
+// Creates a uniquely named file in the system temp directory, so tests never
+// touch (or delete) files in the working directory such as tracked fixtures.
+std::string makeTempLogPath(const std::string& tag) {
+    std::string pattern =
+        (std::filesystem::temp_directory_path() / ("quantapulsa_" + tag + "_XXXXXX.csv")).string();
+    int fd = mkstemps(pattern.data(), 4);  // 4 = length of the ".csv" suffix
+    if (fd >= 0) close(fd);
+    return pattern;
+}
 
 // Helper function to create a temporary test log file
 void createTestLogFile(const std::string& filename, const std::string& content) {
@@ -12,7 +25,7 @@ void createTestLogFile(const std::string& filename, const std::string& content) 
 }
 
 TEST(LogParserTest, HandlesValidLogFile) {
-    const std::string filename = "valid_test_log.csv";
+    const std::string filename = makeTempLogPath("valid");
     const std::string content = "timestamp,responseId,latency,tokensUsed,response\n"
                                 "2023-10-27T10:00:00Z,resp-001,0.5,150,\"A valid response.\"\n"
                                 "2023-10-27T10:00:05Z,resp-002,0.7,200,\"Another one.\"\n";
@@ -30,7 +43,7 @@ TEST(LogParserTest, HandlesValidLogFile) {
 }
 
 TEST(LogParserTest, HandlesEmptyLogFile) {
-    const std::string filename = "empty_test_log.csv";
+    const std::string filename = makeTempLogPath("empty");
     const std::string content = "";
     createTestLogFile(filename, content);
 
@@ -41,7 +54,7 @@ TEST(LogParserTest, HandlesEmptyLogFile) {
 }
 
 TEST(LogParserTest, HandlesLogFileWithOnlyHeader) {
-    const std::string filename = "header_only_test_log.csv";
+    const std::string filename = makeTempLogPath("header_only");
     const std::string content = "timestamp,responseId,latency,tokensUsed,response\n";
     createTestLogFile(filename, content);
 
@@ -52,7 +65,7 @@ TEST(LogParserTest, HandlesLogFileWithOnlyHeader) {
 }
 
 TEST(LogParserTest, HandlesMalformedLogFile) {
-    const std::string filename = "malformed_test_log.csv";
+    const std::string filename = makeTempLogPath("malformed");
     const std::string content = "timestamp,responseId,latency,tokensUsed,response\n"
                                 "2023-10-27T10:00:00Z,resp-001,0.5,150,\"A valid response.\"\n"
                                 "this is a malformed line\n"

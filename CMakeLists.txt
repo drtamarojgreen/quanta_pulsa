@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.10)
 project(QuantaPulsa)
 
+# Unit tests download GoogleTest at configure time. install.sh turns them off so an
+# install needs no network access and builds only the application.
+option(QUANTA_PULSA_BUILD_TESTS "Build the unit tests (downloads GoogleTest)" ON)
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -13,6 +17,24 @@ add_executable(QuantaPulsa
 )
 
 target_include_directories(QuantaPulsa PRIVATE include)
+
+# --- CommitDivergence: git history similarity analysis CLI ---
+add_library(commit_divergence_core STATIC
+    src/GitHistory.cpp
+    src/SimilarityAnalyzer.cpp
+    src/TerminalChart.cpp
+    src/TerminalChartConfig.cpp
+    src/Config.cpp
+    src/Screen.cpp
+    src/Rules.cpp
+)
+target_include_directories(commit_divergence_core PUBLIC include)
+
+add_executable(CommitDivergence src/CommitDivergence.cpp)
+target_link_libraries(CommitDivergence PRIVATE commit_divergence_core)
+install(TARGETS CommitDivergence RUNTIME DESTINATION bin)
+
+if(QUANTA_PULSA_BUILD_TESTS)
 
 # --- Google Test Setup ---
 include(FetchContent)
@@ -98,3 +120,85 @@ target_link_libraries(
 gtest_add_tests(
   TARGET runCognitiveEngineTests
 )
+
+# --- Test Executable for CommitDivergence ---
+add_executable(
+  runCommitDivergenceTests
+  tests/test_commit_divergence.cpp
+)
+
+target_link_libraries(
+  runCommitDivergenceTests
+  commit_divergence_core
+  gtest_main
+)
+
+gtest_add_tests(
+  TARGET runCommitDivergenceTests
+)
+
+# --- Test Executable for the interactive TerminalChart ---
+add_executable(
+  runTerminalChartTests
+  tests/test_terminal_chart.cpp
+)
+
+target_link_libraries(
+  runTerminalChartTests
+  commit_divergence_core
+  gtest_main
+)
+
+gtest_add_tests(
+  TARGET runTerminalChartTests
+)
+
+# --- Test Executable for configuration files ---
+add_executable(
+  runConfigTests
+  tests/test_config.cpp
+)
+
+target_link_libraries(
+  runConfigTests
+  commit_divergence_core
+  gtest_main
+)
+
+gtest_add_tests(
+  TARGET runConfigTests
+)
+
+# --- Test Executable for the cell-level screen renderer ---
+add_executable(
+  runScreenTests
+  tests/test_screen.cpp
+)
+
+target_link_libraries(
+  runScreenTests
+  commit_divergence_core
+  gtest_main
+)
+
+gtest_add_tests(
+  TARGET runScreenTests
+)
+
+# --- Test Executable for the JSON report / CI contract (runs the real binary) ---
+add_executable(
+  runJsonOutputTests
+  tests/test_json_output.cpp
+)
+target_include_directories(runJsonOutputTests PRIVATE include)
+target_compile_definitions(runJsonOutputTests PRIVATE CD_BIN="$<TARGET_FILE:CommitDivergence>")
+add_dependencies(runJsonOutputTests CommitDivergence)
+target_link_libraries(
+  runJsonOutputTests
+  gtest_main
+)
+gtest_add_tests(
+  TARGET runJsonOutputTests
+)
+
+endif() # QUANTA_PULSA_BUILD_TESTS
